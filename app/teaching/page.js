@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import styles from './page.module.css'
+import MicroEconomiaMaterials from './MicroEconomiaMaterials'
 
 export default function Teaching() {
   const [language, setLanguage] = useState('pt')
@@ -24,9 +25,9 @@ export default function Teaching() {
           courses: [
   {
     id: 'microeconomia',
-    name_pt: 'Microeconomia',
-    name_en: 'Microeconomics',
-    description_pt: 'Materiais do curso de Microeconomia.',
+    name_pt: 'Micro Economia',
+    name_en: 'Micro Economics',
+    description_pt: 'Materiais do curso de Micro Economia.',
     description_en: 'Microeconomics course materials.',
     passcode: '656565'
   }
@@ -361,31 +362,7 @@ export default function Teaching() {
 )}
           
           {selectedCourse === 'microeconomia' && (
-            <div className="row g-3">
-              <div className="col-md-6">
-                <div className="card h-100 border-primary">
-                  <div className="card-body">
-                    <h3 className="card-title text-primary">
-                      <i className="bi bi-journal-bookmark-fill me-2"></i>
-                      {language === 'pt' ? 'Fundamentos de Microeconomia' : 'Fundamentals of Microeconomics'}
-                    </h3>
-                    <p className="card-text text-muted">
-                      {language === 'pt' ? 'Material do curso em formato Word.' : 'Course material in Word format.'}
-                    </p>
-                    <div className="d-flex justify-content-center">
-                      <a
-                        href="/assets/material/microeconomia/FUNDAMENTOS DE MICROECONOMIA.doc"
-                        className="btn btn-primary"
-                        download="FUNDAMENTOS DE MICROECONOMIA.doc"
-                      >
-                        <i className="bi bi-download me-1"></i>
-                        {language === 'pt' ? 'Baixar' : 'Download'}
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <MicroEconomiaMaterials language={language} />
           )}
 
           {selectedCourse === 'cbc' && (
