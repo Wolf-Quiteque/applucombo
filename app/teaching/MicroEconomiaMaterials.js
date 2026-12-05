@@ -5,21 +5,58 @@ import styles from './page.module.css'
 
 const BASE = '/assets/material/microeconomia'
 
+// Sections are shown in this order. Inside each section, materials are
+// listed by `order` (ascending) so learners can follow them in sequence.
+const sections = [
+  { id: 'aula', number: 1, title_pt: 'Material para aula', title_en: 'Class materials', icon: 'bi-easel2' },
+  { id: 'exercicios', number: 2, title_pt: 'Exercícios e provas', title_en: 'Exercises and exams', icon: 'bi-pencil-square' },
+  { id: 'programa', number: 3, title_pt: 'Programa e instruções', title_en: 'Syllabus and instructions', icon: 'bi-journal-text' },
+  { id: 'consulta', number: 4, title_pt: 'Outros materiais de consulta', title_en: 'Other reference materials', icon: 'bi-bookmarks' },
+]
+
 const materials = [
+  // 1. Material para aula
   {
-    id: 'fundamentos',
-    chapter: null,
-    title_pt: 'Fundamentos de Microeconomia',
-    title_en: 'Fundamentals of Microeconomics',
-    type: 'doc',
-    file: `${BASE}/FUNDAMENTOS DE MICROECONOMIA.doc`,
-    downloadName: 'FUNDAMENTOS DE MICROECONOMIA.doc',
-    size: '212 KB',
-    topics_pt: [],
-    topics_en: [],
+    id: 'plano-aula-1',
+    section: 'aula',
+    order: 1,
+    title_pt: 'Plano de Aula – Fundamentos da análise microeconómica',
+    title_en: 'Lesson Plan – Foundations of microeconomic analysis',
+    subtitle_pt: 'Paradoxo do valor e modelos de concorrência',
+    subtitle_en: 'The paradox of value and models of competition',
+    type: 'pdf',
+    file: `${BASE}/PLANO_DE_AULA_MICRO_2026.pdf`,
+    downloadName: 'Plano de Aula - Microeconomia 2026.pdf',
+    size: '392 KB',
+    pages: 18,
+    isNew: true,
+    topics_pt: [
+      'Introdução à Microeconomia: conceito, objecto e problemas fundamentais',
+      'Microeconomia e Macroeconomia',
+      'O paradoxo do valor: água e diamantes',
+      'Surgimento da Microeconomia',
+      'Modelo de concorrência perfeita',
+      'Modelo de concorrência pura e perfeita',
+      'Aligeiramento das hipóteses de base: abordagens alternativas',
+      'Actividades de aprendizagem e aplicações à economia angolana',
+      'Tarefas para os estudantes',
+    ],
+    topics_en: [
+      'Introduction to Microeconomics: concept, scope and fundamental problems',
+      'Microeconomics and Macroeconomics',
+      'The paradox of value: water and diamonds',
+      'The emergence of Microeconomics',
+      'The perfect competition model',
+      'The pure and perfect competition model',
+      'Relaxing the base assumptions: alternative approaches',
+      'Learning activities and applications to the Angolan economy',
+      'Student assignments',
+    ],
   },
   {
     id: 'cap2',
+    section: 'aula',
+    order: 2,
     chapter: 2,
     title_pt: 'Preferências e Utilidades',
     title_en: 'Preferences and Utility',
@@ -30,7 +67,6 @@ const materials = [
     downloadName: 'Capitulo 2 - Preferencias e Utilidades.pptx',
     size: '1,1 MB',
     slides: 9,
-    isNew: true,
     topics_pt: [
       'Axiomas da escolha racional: plenitude, transitividade e continuidade',
       'Características da função de utilidade',
@@ -52,11 +88,54 @@ const materials = [
       'CES utility (constant elasticity of substitution)',
     ],
   },
+
+  // 3. Programa e instruções
+  {
+    id: 'programa-geral',
+    section: 'programa',
+    order: 1,
+    title_pt: 'Programa Geral – Fundamentos de Microeconomia',
+    title_en: 'General Syllabus – Fundamentals of Microeconomics',
+    subtitle_pt: 'Capítulos, avaliação e calendário (actualizado a 4/12/2026)',
+    subtitle_en: 'Chapters, assessment and calendar (updated 4/12/2026)',
+    type: 'doc',
+    file: `${BASE}/FUNDAMENTOS_DE_MICROECONOMIA_PROGRAMA_GERAL_4.12.26.doc`,
+    downloadName: 'Fundamentos de Microeconomia - Programa Geral.doc',
+    size: '209 KB',
+    isNew: true,
+    topics_pt: [
+      'Parte I – Introdução (Cap. 1–3)',
+      'Parte II – Escolha e Procura (Cap. 4–6)',
+      'Parte III – Oferta e Produção (Cap. 7–9)',
+      'Parte IV – Mercados Competitivos (Cap. 10–11)',
+      'Parte V – Poder de Mercado (Cap. 12–13)',
+      'Parte VI – Falhas do Mercado, Estratégias e Teoria dos Jogos (Cap. 14–16)',
+      'Procedimento de avaliação',
+      'Calendário das avaliações e do projecto individual',
+    ],
+    topics_en: [
+      'Part I – Introduction (Ch. 1–3)',
+      'Part II – Choice and Demand (Ch. 4–6)',
+      'Part III – Supply and Production (Ch. 7–9)',
+      'Part IV – Competitive Markets (Ch. 10–11)',
+      'Part V – Market Power (Ch. 12–13)',
+      'Part VI – Market Failures, Strategy and Game Theory (Ch. 14–16)',
+      'Assessment procedure',
+      'Assessment and individual project calendar',
+    ],
+  },
 ]
 
 const typeInfo = {
   doc: { icon: 'bi-file-earmark-word-fill', color: '#2b579a', label: 'Word' },
   pptx: { icon: 'bi-file-earmark-slides-fill', color: '#d24726', label: 'PowerPoint' },
+  pdf: { icon: 'bi-file-earmark-pdf-fill', color: '#c62828', label: 'PDF' },
+}
+
+function previewUrl(m) {
+  // Browsers display PDFs natively; Office files go through the Office web viewer.
+  if (m.type === 'pdf') return encodeURI(m.file)
+  return officeViewerUrl(m.file)
 }
 
 function officeViewerUrl(path) {
@@ -66,10 +145,9 @@ function officeViewerUrl(path) {
 
 export default function MicroEconomiaMaterials({ language }) {
   const pt = language === 'pt'
-  const [openTopics, setOpenTopics] = useState('cap2')
+  const [openTopics, setOpenTopics] = useState(null)
   const [preview, setPreview] = useState(null)
 
-  const sorted = [...materials].sort((a, b) => (b.chapter ?? 0) - (a.chapter ?? 0))
 
   return (
     <div>
@@ -79,8 +157,27 @@ export default function MicroEconomiaMaterials({ language }) {
           : 'Click "View online" to open the material in your browser, or "Download" to save it to your device.'}
       </p>
 
+      {sections.map((section) => {
+        const items = materials
+          .filter((m) => m.section === section.id)
+          .sort((a, b) => a.order - b.order)
+
+        return (
+          <section key={section.id} className="mb-5">
+            <h2 className="h5 fw-bold mb-3 d-flex align-items-center gap-2">
+              <span className={styles.microSectionNumber}>{section.number}</span>
+              <i className={`bi ${section.icon} text-primary`}></i>
+              {pt ? section.title_pt : section.title_en}
+            </h2>
+
+            {items.length === 0 ? (
+              <div className={`text-muted ${styles.microEmpty}`}>
+                <i className="bi bi-hourglass-split me-2"></i>
+                {pt ? 'Materiais disponíveis em breve.' : 'Materials coming soon.'}
+              </div>
+            ) : (
       <div className="d-flex flex-column gap-3">
-        {sorted.map((m) => {
+        {items.map((m, index) => {
           const info = typeInfo[m.type]
           const topics = pt ? m.topics_pt : m.topics_en
           const topicsOpen = openTopics === m.id
@@ -96,6 +193,7 @@ export default function MicroEconomiaMaterials({ language }) {
 
                   <div className="flex-grow-1">
                     <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+                      <span className="badge bg-dark">{index + 1}</span>
                       {m.chapter && (
                         <span className="badge bg-primary">
                           {pt ? `Capítulo ${m.chapter}` : `Chapter ${m.chapter}`}
@@ -112,6 +210,7 @@ export default function MicroEconomiaMaterials({ language }) {
                     )}
                     <small className="text-muted">
                       {m.slides ? `${m.slides} ${pt ? 'diapositivos' : 'slides'} · ` : ''}
+                      {m.pages ? `${m.pages} ${pt ? 'páginas' : 'pages'} · ` : ''}
                       {m.size}
                     </small>
                   </div>
@@ -142,7 +241,7 @@ export default function MicroEconomiaMaterials({ language }) {
                       aria-expanded={topicsOpen}
                     >
                       <i className={`bi ${topicsOpen ? 'bi-chevron-up' : 'bi-chevron-down'} me-1`}></i>
-                      {pt ? 'Conteúdo do capítulo' : 'Chapter contents'} ({topics.length})
+                      {pt ? 'Conteúdo' : 'Contents'} ({topics.length})
                     </button>
                     {topicsOpen && (
                       <ol className={`mt-2 mb-0 ${styles.microTopics}`}>
@@ -158,7 +257,7 @@ export default function MicroEconomiaMaterials({ language }) {
                   <div className="mt-3">
                     <div className={styles.microPreview}>
                       <iframe
-                        src={officeViewerUrl(m.file)}
+                        src={previewUrl(m)}
                         title={pt ? m.title_pt : m.title_en}
                         allowFullScreen
                       ></iframe>
@@ -175,6 +274,10 @@ export default function MicroEconomiaMaterials({ language }) {
           )
         })}
       </div>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }

@@ -25,10 +25,10 @@ export default function Teaching() {
           courses: [
   {
     id: 'microeconomia',
-    name_pt: 'Micro Economia',
-    name_en: 'Micro Economics',
-    description_pt: 'Materiais do curso de Micro Economia.',
-    description_en: 'Microeconomics course materials.',
+    name_pt: 'Fundamentos de Microeconomia',
+    name_en: 'Fundamentals of Microeconomics',
+    description_pt: 'Materiais do curso de Fundamentos de Microeconomia.',
+    description_en: 'Fundamentals of Microeconomics course materials.',
     passcode: '656565'
   }
 ]

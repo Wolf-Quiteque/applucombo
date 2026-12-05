@@ -689,3 +689,23 @@
   height: 100%;
   border: 0;
 }
+
+.microSectionNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: #0d6efd;
+  color: #fff;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.microEmpty {
+  border: 1px dashed #ced4da;
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  background: #f8f9fa;
+}
