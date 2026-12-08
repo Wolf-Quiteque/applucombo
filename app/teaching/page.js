@@ -1,11 +1,25 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import styles from './page.module.css'
+import app from './app.module.css'
 import MicroEconomiaMaterials from './MicroEconomiaMaterials'
+import { useLanguage } from '../context/LanguageContext'
+import { goBack, haptic, pushBack } from './appNav'
+
+const COURSE_COLORS = ['#2f6bff', '#6a3df0', '#16a34a', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#475569']
+const initials = (name) => name.split(/\s+/).filter((w) => w.length > 2).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
+const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+const latestYear = (years) => years.reduce((a, y) => (Number(y.year) > Number(a) ? y.year : a), years[0]?.year || '')
 
 export default function Teaching() {
-  const [language, setLanguage] = useState('pt')
+  const { language, setLanguage } = useLanguage()
+  const pt = language === 'pt'
+  const [remember, setRemember] = useState(true)
+  const [shake, setShake] = useState(false)
+  const [unlocked, setUnlocked] = useState({})
+  const pinRef = useRef(null)
   const [selectedSchool, setSelectedSchool] = useState('')
   const [selectedYear, setSelectedYear] = useState('')
   const [selectedCourse, setSelectedCourse] = useState('')
@@ -128,216 +142,231 @@ export default function Teaching() {
     setError('')
   }
 
-  const handleLogin = () => {
-    const school = schools.find(s => s.id === selectedSchool)
-    if (!school) return
-    
-    const yearData = school.years.find(y => y.year === selectedYear)
-    if (!yearData) return
-    
-    const course = yearData.courses.find(c => c.id === selectedCourse)
-    
-    if (course && passcode === course.passcode) {
-      setIsAuthenticated(true)
-      setError('')
-    } else {
-      setIsAuthenticated(false)
-      setPasscode('') // Clear input on failure
-      setError(language === 'pt' ? 'Código de acesso inválido.' : 'Invalid passcode.')
-    }
-  }
+  const findCourse = (schoolId, year, courseId) =>
+    schools.find((x) => x.id === schoolId)?.years.find((y) => y.year === year)?.courses.find((c) => c.id === courseId)
 
-  const handleBack = () => {
+  const leaveCourse = () => {
+    setSelectedCourse('')
     setIsAuthenticated(false)
     setPasscode('')
     setError('')
+    writeJSON('teach.last', null)
   }
 
-  const handleSelectCourse = (courseId) => {
+  const enterCourse = (courseId, schoolId = selectedSchool, year = selectedYear, unlockedMap = unlocked) => {
+    haptic()
     setSelectedCourse(courseId)
     setPasscode('')
-    setIsAuthenticated(false)
     setError('')
+    const open = !!unlockedMap[courseId]
+    setIsAuthenticated(open)
+    if (open) writeJSON('teach.last', { school: schoolId, year, course: courseId })
+    pushBack(leaveCourse)
+    window.scrollTo(0, 0)
+  }
+
+  // Restore the student's last course and remembered unlocks; hide the site navbar on phones
+  useEffect(() => {
+    document.body.classList.add('teaching-app')
+    const u = readJSON('teach.unlocked', {})
+    setUnlocked(u)
+    const last = readJSON('teach.last', null)
+    if (last && u[last.course] && findCourse(last.school, last.year, last.course)) {
+      setSelectedSchool(last.school)
+      setSelectedYear(last.year)
+      enterCourse(last.course, last.school, last.year, u)
+    } else if (schools.length === 1) {
+      setSelectedSchool(schools[0].id)
+      const years = schools[0].years
+      if (years.length) setSelectedYear(latestYear(years))
+    }
+    return () => document.body.classList.remove('teaching-app')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleLogin = (code = passcode) => {
+    const course = findCourse(selectedSchool, selectedYear, selectedCourse)
+    if (course && code === course.passcode) {
+      haptic(15)
+      setIsAuthenticated(true)
+      setError('')
+      if (remember) {
+        const u = { ...unlocked, [course.id]: true }
+        setUnlocked(u)
+        writeJSON('teach.unlocked', u)
+      }
+      writeJSON('teach.last', { school: selectedSchool, year: selectedYear, course: course.id })
+      window.scrollTo(0, 0)
+    } else {
+      haptic([30, 40, 30])
+      setIsAuthenticated(false)
+      setPasscode('')
+      setShake(true)
+      setTimeout(() => setShake(false), 450)
+      setError(pt ? 'Código de acesso inválido. Tente novamente.' : 'Invalid passcode. Try again.')
+    }
   }
 
   const availableYears = getAvailableYears()
   const availableCourses = getAvailableCourses()
+  const currentCourse = availableCourses.find((c) => c.id === selectedCourse)
+  const courseName = currentCourse ? (pt ? currentCourse.name_pt : currentCourse.name_en) : ''
+  const pinLength = currentCourse?.passcode.length || 6
 
   return (
-    <div className={`container ${styles.pageContent} ${styles.fadeIn}`}>
-      <h1 className={`text-center mb-4 ${styles.pageTitle}`}>
-        {language === 'pt' ? 'Materiais de Ensino' : 'Teaching Materials'}
-      </h1>
-      
+    <div className={app.app}>
       {!selectedCourse ? (
-        // Course Selection View
-        <div className={`${styles.selectionArea} ${styles.bgLightBlue}`}>
-          <div className="row g-3">
-            <div className="col-md-6">
-              <label htmlFor="schoolSelect" className="form-label">
-                {language === 'pt' ? 'Selecione a Instituição' : 'Select Institution'}
-              </label>
-              <select 
-                id="schoolSelect" 
-                className="form-select" 
-                value={selectedSchool} 
-                onChange={(e) => {
-                  setSelectedSchool(e.target.value)
+        // ---------- Course selection ----------
+        <div className={app.screen}>
+          <header className={app.largeHeader}>
+            <div>
+              <h1 className={app.largeTitle}>{pt ? 'Ensino' : 'Teaching'}</h1>
+              <p className={app.subtitle}>{pt ? 'Escolha o seu curso para aceder aos materiais.' : 'Choose your course to access the materials.'}</p>
+            </div>
+            <div className="d-flex gap-2 d-md-none">
+              <button type="button" className={app.iconBtn} onClick={() => setLanguage(pt ? 'en' : 'pt')} aria-label="Language">
+                <span style={{ fontSize: '0.8rem', fontWeight: 800 }}>{pt ? 'EN' : 'PT'}</span>
+              </button>
+              <a href="/" className={app.iconBtn} aria-label={pt ? 'Página inicial' : 'Home'}><i className="bi bi-house"></i></a>
+            </div>
+          </header>
+
+          <div className={app.sectionLabel}>{pt ? 'Instituição' : 'Institution'}</div>
+          <div className={app.group}>
+            {schools.map((school) => (
+              <button
+                type="button"
+                key={school.id}
+                className={app.cell}
+                onClick={() => {
+                  haptic()
+                  setSelectedSchool(school.id)
                   resetSelection()
+                  if (school.years.length) setSelectedYear(latestYear(school.years))
                 }}
               >
-                <option value="" disabled>
-                  {language === 'pt' ? '-- Escolha uma Instituição --' : '-- Choose an Institution --'}
-                </option>
-                {schools.map(school => (
-                  <option key={school.id} value={school.id}>
-                    {language === 'pt' ? school.name_pt : school.name_en}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {selectedSchool && availableYears.length > 0 && (
-              <div className="col-md-6">
-                <label htmlFor="yearSelect" className="form-label">
-                  {language === 'pt' ? 'Selecione o Ano Letivo' : 'Select Academic Year'}
-                </label>
-                <select 
-                  id="yearSelect" 
-                  className="form-select" 
-                  value={selectedYear} 
-                  onChange={(e) => {
-                    setSelectedYear(e.target.value)
-                    resetCourseSelection()
-                  }}
-                >
-                  <option value="" disabled>
-                    {language === 'pt' ? '-- Escolha um Ano --' : '-- Choose a Year --'}
-                  </option>
-                  {availableYears.map(yearData => (
-                    <option key={yearData.year} value={yearData.year}>
-                      {yearData.year}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+                <span className={app.avatar} style={{ background: 'linear-gradient(145deg,#2c4fa8,#0d1a4a)' }}><i className="bi bi-bank2"></i></span>
+                <span className={app.cellBody}>
+                  <span className={app.cellTitle}>{pt ? school.name_pt : school.name_en}</span>
+                </span>
+                {selectedSchool === school.id && <i className={`bi bi-check-circle-fill ${app.check}`}></i>}
+              </button>
+            ))}
           </div>
 
-          {selectedYear && availableCourses.length > 0 && (
-            <div className="row g-4 mt-3">
-              <div className="col-12">
-                <h4>
-                  {language === 'pt' ? 'Cursos Disponíveis' : 'Available Courses'}
-                </h4>
-              </div>
-              
-              {availableCourses.map(course => (
-                <div className="col-md-6" key={course.id}>
-                  <div 
-                    className={`card h-100 ${styles.courseCard}`}
-                    onClick={() => handleSelectCourse(course.id)}
-                    style={{ cursor: 'pointer' }}
+          {selectedSchool && availableYears.length > 0 && (
+            <>
+              <div className={app.sectionLabel}>{pt ? 'Ano lectivo' : 'Academic year'}</div>
+              <div className={app.chips}>
+                {availableYears.map((y) => (
+                  <button
+                    type="button"
+                    key={y.year}
+                    className={`${app.chip} ${selectedYear === y.year ? app.chipOn : ''}`}
+                    onClick={() => { haptic(); setSelectedYear(y.year); resetCourseSelection() }}
                   >
-                    <div className="card-body">
-                      <h5 className="card-title fw-bold">
-                        {language === 'pt' ? course.name_pt : course.name_en}
-                      </h5>
-                      <p className="card-text">
-                        {language === 'pt' ? course.description_pt : course.description_en}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                    {y.year}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {selectedYear && availableCourses.length > 0 && (
+            <>
+              <div className={app.sectionLabel}>{pt ? 'Cursos' : 'Courses'} · {availableCourses.length}</div>
+              <div className={app.group}>
+                {availableCourses.map((course, i) => {
+                  const name = pt ? course.name_pt : course.name_en
+                  return (
+                    <button type="button" key={course.id} className={app.cell} onClick={() => enterCourse(course.id)}>
+                      <span className={app.avatar} style={{ background: COURSE_COLORS[i % COURSE_COLORS.length] }}>{initials(name) || '•'}</span>
+                      <span className={app.cellBody}>
+                        <span className={app.cellTitle}>{name}</span>
+                        <span className={app.cellSub}>{pt ? course.description_pt : course.description_en}</span>
+                      </span>
+                      <i className={`bi ${unlocked[course.id] ? 'bi-unlock' : 'bi-lock'} ${app.chevron}`}></i>
+                      <i className={`bi bi-chevron-right ${app.chevron}`}></i>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
           )}
         </div>
       ) : !isAuthenticated ? (
-        // Authentication View - Only shows when a course is selected
-        <div className={`${styles.selectionArea} ${styles.bgLightBlue} ${styles.fadeIn}`}>
-          <div className="d-flex justify-content-between align-items-center mb-4">
-            <h3>
-              {language === 'pt' ? 'Curso Selecionado: ' : 'Selected Course: '}
-              <span className="fw-bold">
-                {language === 'pt' 
-                  ? availableCourses.find(c => c.id === selectedCourse)?.name_pt 
-                  : availableCourses.find(c => c.id === selectedCourse)?.name_en}
-              </span>
-            </h3>
-            <button 
-              className="btn btn-outline-secondary" 
-              onClick={() => {
-                setSelectedCourse('');
-                setPasscode('');
-                setError('');
-              }}
-            >
-            <strong> <i className="bi bi-arrow-left me-2"></i></strong> 
-            </button>
+        // ---------- Passcode ----------
+        <div className={app.screen}>
+          <div className={app.appBar}>
+            <button type="button" className={app.iconBtn} onClick={goBack} aria-label={pt ? 'Voltar' : 'Back'}><i className="bi bi-chevron-left"></i></button>
+            <div className={app.appBarTitle}><strong>{pt ? 'Acesso ao curso' : 'Course access'}</strong></div>
           </div>
-          
-          <p>
-            {language === 'pt' 
-              ? 'Para acessar os materiais deste curso, por favor insira o código de acesso abaixo:'
-              : 'To access materials for this course, please enter the access code below:'}
-          </p>
-          
-          <div className="row mt-4">
-            <div className="col-md-6">
-              <label htmlFor="passcode" className="form-label">
-                {language === 'pt' ? 'Código de Acesso' : 'Passcode'}
-              </label>
-              <input 
-                type="password" 
-                id="passcode" 
-                className="form-control" 
-                value={passcode} 
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder={language === 'pt' ? 'Digite o código' : 'Enter passcode'}
+          <div className={app.lockScreen}>
+            <div className={app.lockIcon}><i className="bi bi-shield-lock-fill"></i></div>
+            <h2 className="h4 fw-bold mb-1">{courseName}</h2>
+            <p className="text-muted mb-0">{pt ? 'Introduza o código de acesso que recebeu do docente.' : 'Enter the access code you received from your lecturer.'}</p>
+
+            <div className={`${app.pinWrap} ${shake ? app.shake : ''} ${error ? app.pinError : ''}`} onClick={() => pinRef.current?.focus()}>
+              <input
+                ref={pinRef}
+                className={app.pinInput}
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                maxLength={pinLength}
+                value={passcode}
+                aria-label={pt ? 'Código de acesso' : 'Passcode'}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, '').slice(0, pinLength)
+                  setPasscode(v)
+                  setError('')
+                  if (v.length === pinLength) setTimeout(() => handleLogin(v), 120)
+                }}
                 onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
               />
+              {Array.from({ length: pinLength }).map((_, i) => (
+                <div
+                  key={i}
+                  className={`${app.pinBox} ${i < passcode.length ? app.pinBoxFilled : ''} ${i === passcode.length ? app.pinBoxActive : ''}`}
+                >
+                  {i < passcode.length ? '•' : ''}
+                </div>
+              ))}
             </div>
-            <div className="col-md-6 align-self-end">
-              <button 
-                className="btn btn-primary w-100" 
-                onClick={handleLogin}
-              >
-                {language === 'pt' ? 'Acessar Materiais' : 'Access Materials'}
-              </button>
-            </div>
-          </div>
+            <div className={app.errorText} role="alert">{error}</div>
 
-          {error && (
-            <div className="alert alert-danger mt-3" role="alert">
-              {error}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className={`${styles.materialsArea} ${styles.fadeIn} ${styles.bgLightBlue}`}>
-          <div className="d-flex justify-content-between align-items-center mb-4">
-            <h2>
-              {language === 'pt' ? 'Materiais: ' : 'Materials: '}
-              <span className="fw-bold">
-                {language === 'pt' 
-                  ? availableCourses.find(c => c.id === selectedCourse)?.name_pt 
-                  : availableCourses.find(c => c.id === selectedCourse)?.name_en}
+            <div className={app.toggleRow}>
+              <span>
+                <strong className="d-block">{pt ? 'Lembrar neste dispositivo' : 'Remember on this device'}</strong>
+                <small className="text-muted">{pt ? 'Não terá de introduzir o código outra vez.' : 'You won’t need the code again.'}</small>
               </span>
-              <span className="fs-6 ms-2 text-muted">({selectedYear})</span>
-            </h2>
-            <button 
-              className="btn btn-outline-secondary" 
-              onClick={() => {
-                setSelectedCourse('');
-                setIsAuthenticated(false);
-                setPasscode('');
-              }}
-            >
-             <strong> <i className="bi bi-arrow-left me-2"></i> </strong>
+              <button type="button" className={`${app.switch} ${remember ? app.switchOn : ''}`} onClick={() => setRemember(!remember)} aria-pressed={remember} aria-label={pt ? 'Lembrar' : 'Remember'}></button>
+            </div>
+
+            <button type="button" className={app.primaryBtn} disabled={!passcode} onClick={() => handleLogin()}>
+              {pt ? 'Entrar' : 'Enter'}
             </button>
           </div>
-          
+        </div>
+      ) : (
+        // ---------- Course ----------
+        <div className={app.screen}>
+          <div className={app.appBar}>
+            <button type="button" className={app.iconBtn} onClick={goBack} aria-label={pt ? 'Voltar aos cursos' : 'Back to courses'}><i className="bi bi-chevron-left"></i></button>
+            <div className={app.appBarTitle}>
+              <strong>{courseName}</strong>
+              <small>{schools.find((x) => x.id === selectedSchool)?.id.toUpperCase()} · {selectedYear}</small>
+            </div>
+            <button type="button" className={`${app.iconBtn} d-md-none`} onClick={() => setLanguage(pt ? 'en' : 'pt')} aria-label="Language">
+              <span style={{ fontSize: '0.8rem', fontWeight: 800 }}>{pt ? 'EN' : 'PT'}</span>
+            </button>
+          </div>
+
+          {selectedCourse === 'microeconomia' ? (
+            <MicroEconomiaMaterials language={language} />
+          ) : (
+          <div className={app.legacy}>
           {(selectedCourse === 'baiao-ft' || selectedCourse === 'inteligencia-bc') && (
   <div className="row g-3">
     <div className="col-12">
@@ -361,9 +390,6 @@ export default function Teaching() {
   </div>
 )}
           
-          {selectedCourse === 'microeconomia' && (
-            <MicroEconomiaMaterials language={language} />
-          )}
 
           {selectedCourse === 'cbc' && (
             <div className="row g-3 mb-4">
@@ -1956,6 +1982,8 @@ export default function Teaching() {
                 </div>
               </div>
             </div>
+          )}
+        </div>
           )}
         </div>
       )}

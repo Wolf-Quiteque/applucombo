@@ -1,13 +1,17 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import styles from './page.module.css'
+import app from './app.module.css'
 import { quizzes, calendar, grading } from './microQuizzes'
+import { goBack, haptic, pushBack } from './appNav'
 
 const BASE = '/assets/material/microeconomia'
 const VIDEO = '/assets/video/microeconomia'
 const STORE = 'micro2026'
 
+// Sections are shown in this order. Inside each section, materials are
+// listed by `order` (ascending) so learners can follow them in sequence.
 const sections = [
   { id: 'aula', number: 1, title_pt: 'Material para aula', title_en: 'Class materials', icon: 'bi-easel2' },
   { id: 'exercicios', number: 2, title_pt: 'Exercícios e provas', title_en: 'Exercises and exams', icon: 'bi-pencil-square' },
@@ -159,9 +163,9 @@ const materials = [
 ]
 
 const typeInfo = {
-  doc: { icon: 'bi-file-earmark-word-fill', color: '#2b579a', label: 'Word' },
-  pptx: { icon: 'bi-file-earmark-slides-fill', color: '#d24726', label: 'PowerPoint' },
-  pdf: { icon: 'bi-file-earmark-pdf-fill', color: '#c62828', label: 'PDF' },
+  doc: { icon: 'bi-file-earmark-word-fill', color: '#2b579a', tint: '#e8effa', label: 'Word' },
+  pptx: { icon: 'bi-file-earmark-slides-fill', color: '#d24726', tint: '#fcece6', label: 'PowerPoint' },
+  pdf: { icon: 'bi-file-earmark-pdf-fill', color: '#c62828', tint: '#fdeaea', label: 'PDF' },
 }
 
 function previewUrl(m) {
@@ -183,7 +187,7 @@ function save(state) {
     localStorage.setItem(STORE, JSON.stringify(state))
   } catch {}
 }
-const dayKey = (d) => d.toISOString().slice(0, 10)
+const dayKey = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 function updateStreak(state, today) {
   const t = dayKey(today)
   if (state.lastVisit === t) return state
@@ -192,12 +196,150 @@ function updateStreak(state, today) {
   const streak = state.lastVisit === dayKey(y) ? (state.streak || 0) + 1 : 1
   return { ...state, lastVisit: t, streak, best: Math.max(streak, state.best || 0) }
 }
-const daysUntil = (iso, today) => {
-  const d = new Date(`${iso}T23:59:00`)
-  return Math.ceil((d - today) / 86400000)
+const daysUntil = (iso, today) => Math.ceil((new Date(`${iso}T23:59:00`) - today) / 86400000)
+const fmtDay = (iso, pt) => {
+  const d = new Date(`${iso}T12:00:00`)
+  return { day: d.getDate(), mon: d.toLocaleDateString(pt ? 'pt-PT' : 'en-GB', { month: 'short' }).replace('.', ''), wd: d.toLocaleDateString(pt ? 'pt-PT' : 'en-GB', { weekday: 'long' }) }
 }
-const fmtDate = (iso, pt) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString(pt ? 'pt-PT' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const metaLine = (m, pt) =>
+  [
+    m.chapter ? (pt ? `Capítulo ${m.chapter}` : `Chapter ${m.chapter}`) : null,
+    typeInfo[m.type].label,
+    m.slides ? `${m.slides} ${pt ? 'diapositivos' : 'slides'}` : m.pages ? `${m.pages} ${pt ? 'páginas' : 'pages'}` : m.size,
+  ].filter(Boolean).join(' · ')
+
+// ---------- bottom sheet (swipe down or Back to close) ----------
+function Sheet({ title, full, onBack, children, right }) {
+  const [dy, setDy] = useState(0)
+  const start = useRef(null)
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [])
+  const onStart = (e) => (start.current = e.touches[0].clientY)
+  const onMove = (e) => start.current !== null && setDy(Math.max(0, e.touches[0].clientY - start.current))
+  const onEnd = () => {
+    if (dy > 110) goBack()
+    setDy(0)
+    start.current = null
+  }
+  return (
+    <>
+      <div className={app.backdrop} onClick={goBack}></div>
+      <div
+        className={`${app.sheet} ${full ? app.sheetFull : ''}`}
+        style={dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}>
+          <div className={app.handle}></div>
+          <div className={app.sheetHead}>
+            <button type="button" className={app.iconBtn} onClick={onBack || goBack} aria-label="Fechar">
+              <i className="bi bi-x-lg"></i>
+            </button>
+            <strong className="flex-grow-1 text-truncate">{title}</strong>
+            {right}
+          </div>
+        </div>
+        <div className={app.sheetBody}>{children}</div>
+      </div>
+    </>
+  )
+}
+
+// ---------- quiz ----------
+function Quiz({ id, pt, best, onFinish }) {
+  const quiz = quizzes[id]
+  const [i, setI] = useState(0)
+  const [picked, setPicked] = useState(null)
+  const [score, setScore] = useState(0)
+  const [done, setDone] = useState(false)
+  const total = quiz.questions.length
+  const q = quiz.questions[i]
+
+  const choose = (k) => {
+    if (picked !== null) return
+    setPicked(k)
+    if (k === q.answer) {
+      setScore((s) => s + 1)
+      haptic(12)
+    } else haptic([25, 40, 25])
+  }
+  const next = () => {
+    if (i + 1 < total) {
+      setI(i + 1)
+      setPicked(null)
+    } else {
+      setDone(true)
+      onFinish(score)
+    }
+  }
+  const restart = () => {
+    setI(0)
+    setPicked(null)
+    setScore(0)
+    setDone(false)
+  }
+
+  if (done) {
+    const ratio = score / total
+    const stars = Math.round(ratio * 3)
+    return (
+      <div className={app.result}>
+        <div style={{ fontSize: '3rem' }}>{ratio === 1 ? '🏆' : ratio >= 0.6 ? '🎉' : '📚'}</div>
+        <div className={app.resultScore}>{score}/{total}</div>
+        <div className={app.stars}>{'★'.repeat(stars)}<span style={{ color: '#d7dde6' }}>{'★'.repeat(3 - stars)}</span></div>
+        <p className="fw-semibold mb-1">
+          {ratio === 1 ? (pt ? 'Perfeito! Domina esta matéria.' : 'Perfect! You master this topic.')
+            : ratio >= 0.6 ? (pt ? 'Bom trabalho! Reveja as que falhou.' : 'Good work! Review the ones you missed.')
+            : (pt ? 'Reveja o material e tente de novo.' : 'Review the material and try again.')}
+        </p>
+        <small className="text-muted d-block mb-4">{pt ? 'Melhor resultado' : 'Best score'}: {Math.max(best ?? 0, score)}/{total}</small>
+        <button type="button" className={app.primaryBtn} onClick={restart}>
+          <i className="bi bi-arrow-repeat me-2"></i>{pt ? 'Repetir' : 'Try again'}
+        </button>
+        <button type="button" className="btn btn-link mt-2 text-decoration-none" onClick={goBack}>{pt ? 'Fechar' : 'Close'}</button>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <div className="d-flex justify-content-between small text-muted mb-1">
+        <span>{pt ? 'Pergunta' : 'Question'} {i + 1} {pt ? 'de' : 'of'} {total}</span>
+        <span>✔ {score}</span>
+      </div>
+      <div className={app.quizProgress}><div style={{ width: `${((i + (picked !== null ? 1 : 0)) / total) * 100}%` }}></div></div>
+      <div className={app.question}>{q.q}</div>
+      {q.options.map((o, k) => {
+        let cls = app.option
+        if (picked !== null && k === q.answer) cls += ` ${app.optRight}`
+        else if (picked === k) cls += ` ${app.optWrong}`
+        return (
+          <button type="button" key={k} className={cls} onClick={() => choose(k)} disabled={picked !== null}>
+            <span className={app.letter}>{picked !== null && k === q.answer ? <i className="bi bi-check-lg"></i> : picked === k ? <i className="bi bi-x-lg"></i> : 'ABCD'[k]}</span>
+            {o}
+          </button>
+        )
+      })}
+      {picked !== null && (
+        <div className={`${app.feedback} ${picked === q.answer ? app.feedbackRight : app.feedbackWrong}`}>
+          <strong>{picked === q.answer ? (pt ? 'Certo! ' : 'Correct! ') : (pt ? 'Ainda não. ' : 'Not quite. ')}</strong>
+          {q.why}
+          <button type="button" className={`${app.primaryBtn} mt-3`} onClick={next}>
+            {i + 1 < total ? (pt ? 'Seguinte' : 'Next') : (pt ? 'Ver resultado' : 'See result')}
+            <i className="bi bi-arrow-right ms-2"></i>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 // ---------- intro video ----------
 function IntroVideo({ pt }) {
@@ -218,8 +360,8 @@ function IntroVideo({ pt }) {
         </div>
         <div className="col-lg-5">
           <span className={styles.microHeroKicker}>{pt ? 'Comece aqui' : 'Start here'}</span>
-          <h2 className="fw-bold text-white mt-2 mb-3">{pt ? 'Bem-vindo a Fundamentos de Microeconomia' : 'Welcome to Fundamentals of Microeconomics'}</h2>
-          <p className={styles.microHeroText}>
+          <h2 className="fw-bold text-white mt-2 mb-2 h4">{pt ? 'Bem-vindo a Fundamentos de Microeconomia' : 'Welcome to Fundamentals of Microeconomics'}</h2>
+          <p className={`${styles.microHeroText} d-none d-md-block`}>
             {pt
               ? 'Porque é que a água é barata e os diamantes são caros? Veja o vídeo de apresentação e descubra o que vamos estudar ao longo do semestre.'
               : 'Why is water cheap and diamonds expensive? Watch the introduction and find out what we will study this semester.'}
@@ -237,238 +379,74 @@ function IntroVideo({ pt }) {
   )
 }
 
-// ---------- quiz ----------
-function Quiz({ id, pt, best, onFinish }) {
-  const quiz = quizzes[id]
-  const [i, setI] = useState(0)
-  const [picked, setPicked] = useState(null)
-  const [score, setScore] = useState(0)
-  const [done, setDone] = useState(false)
-  const total = quiz.questions.length
-  const q = quiz.questions[i]
-
-  const choose = (k) => {
-    if (picked !== null) return
-    setPicked(k)
-    if (k === q.answer) setScore((s) => s + 1)
-  }
-  const next = () => {
-    if (i + 1 < total) {
-      setI(i + 1)
-      setPicked(null)
-    } else {
-      setDone(true)
-      onFinish(score)
+// ---------- "install the app" hint ----------
+function InstallCard({ pt }) {
+  const [prompt, setPrompt] = useState(null)
+  const [ios, setIos] = useState(false)
+  const [hidden, setHidden] = useState(true)
+  useEffect(() => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone
+    if (standalone || localStorage.getItem('teach.installDismissed')) return
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    setIos(isIos)
+    setHidden(!isIos)
+    const h = (e) => {
+      e.preventDefault()
+      setPrompt(e)
+      setHidden(false)
     }
+    window.addEventListener('beforeinstallprompt', h)
+    return () => window.removeEventListener('beforeinstallprompt', h)
+  }, [])
+  if (hidden) return null
+  const dismiss = () => {
+    localStorage.setItem('teach.installDismissed', '1')
+    setHidden(true)
   }
-  const restart = () => {
-    setI(0)
-    setPicked(null)
-    setScore(0)
-    setDone(false)
-  }
-
-  if (done) {
-    const pct = Math.round((score / total) * 100)
-    const msg = pct === 100 ? (pt ? 'Perfeito! Domina esta matéria.' : 'Perfect! You master this topic.')
-      : pct >= 60 ? (pt ? 'Bom trabalho! Reveja as que falhou.' : 'Good work! Review the ones you missed.')
-      : (pt ? 'Reveja o material e tente de novo.' : 'Review the material and try again.')
-    return (
-      <div className={`${styles.microQuiz} text-center`}>
-        <div className={styles.microQuizScore}>{score}/{total}</div>
-        <div className="fs-3 mb-1">{'★'.repeat(Math.round((score / total) * 3)).padEnd(3, '☆')}</div>
-        <p className="mb-1 fw-semibold">{msg}</p>
-        {best !== undefined && <small className="text-muted d-block mb-3">{pt ? 'Melhor resultado' : 'Best score'}: {Math.max(best, score)}/{total}</small>}
-        <button type="button" className="btn btn-primary" onClick={restart}>
-          <i className="bi bi-arrow-repeat me-1"></i>{pt ? 'Repetir' : 'Try again'}
+  return (
+    <div className={`${app.installCard} mt-3`}>
+      <span className={app.avatar} style={{ background: 'linear-gradient(145deg,#2c4fa8,#0d1a4a)', color: '#ffca3a' }}>LL</span>
+      <div className="flex-grow-1">
+        <strong className="d-block">{pt ? 'Instale a app' : 'Install the app'}</strong>
+        <small className="text-muted">
+          {ios
+            ? (pt ? 'Toque em Partilhar ⎋ e depois "Adicionar ao ecrã principal".' : 'Tap Share ⎋ then "Add to Home Screen".')
+            : (pt ? 'Abra o curso directamente do ecrã principal.' : 'Open the course straight from your home screen.')}
+        </small>
+      </div>
+      {prompt && (
+        <button type="button" className="btn btn-primary btn-sm rounded-pill px-3" onClick={async () => { prompt.prompt(); await prompt.userChoice; dismiss() }}>
+          {pt ? 'Instalar' : 'Install'}
         </button>
-      </div>
-    )
-  }
-
-  return (
-    <div className={styles.microQuiz}>
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <strong className="text-primary"><i className="bi bi-lightning-charge-fill me-1"></i>{pt ? 'Teste rápido' : 'Quick quiz'}: {quiz.title}</strong>
-        <small className="text-muted">{i + 1}/{total}</small>
-      </div>
-      <div className="progress mb-3" style={{ height: 6 }}>
-        <div className="progress-bar" style={{ width: `${(i / total) * 100}%` }}></div>
-      </div>
-      <p className="fw-semibold fs-5 mb-3">{q.q}</p>
-      <div className="d-grid gap-2">
-        {q.options.map((o, k) => {
-          let cls = styles.microOption
-          if (picked !== null && k === q.answer) cls += ` ${styles.microOptionRight}`
-          else if (picked === k) cls += ` ${styles.microOptionWrong}`
-          return (
-            <button type="button" key={k} className={cls} onClick={() => choose(k)} disabled={picked !== null}>
-              <span className={styles.microOptionLetter}>{'ABCD'[k]}</span>
-              {o}
-            </button>
-          )
-        })}
-      </div>
-      {picked !== null && (
-        <div className={`mt-3 ${styles.microExplain} ${picked === q.answer ? styles.microExplainRight : styles.microExplainWrong}`}>
-          <strong>{picked === q.answer ? (pt ? 'Certo! ' : 'Correct! ') : (pt ? 'Ainda não. ' : 'Not quite. ')}</strong>
-          {q.why}
-          <div className="text-end mt-2">
-            <button type="button" className="btn btn-sm btn-primary" onClick={next}>
-              {i + 1 < total ? (pt ? 'Seguinte' : 'Next') : (pt ? 'Ver resultado' : 'See result')}
-              <i className="bi bi-arrow-right ms-1"></i>
-            </button>
-          </div>
-        </div>
       )}
-    </div>
-  )
-}
-
-// ---------- dashboard ----------
-function Dashboard({ pt, state, today, onContinue, nextItem }) {
-  const learn = materials.filter((m) => m.section === 'aula')
-  const doneCount = learn.filter((m) => state.done?.[m.id]).length
-  const pct = learn.length ? Math.round((doneCount / learn.length) * 100) : 0
-  const upcoming = today ? calendar.filter((c) => daysUntil(c.date, today) >= 0) : []
-  const nextEvent = upcoming[0]
-  const quizIds = Object.keys(quizzes)
-  const quizDone = quizIds.filter((q) => state.quiz?.[q] !== undefined).length
-  const [showCal, setShowCal] = useState(false)
-
-  return (
-    <div className="mb-5">
-      <div className="row g-3">
-        <div className="col-md-6 col-xl-3">
-          <div className={styles.microStat}>
-            <div className={styles.microRing} style={{ '--pct': pct }}>
-              <span>{pct}%</span>
-            </div>
-            <div>
-              <small>{pt ? 'O seu progresso' : 'Your progress'}</small>
-              <strong>{doneCount}/{learn.length} {pt ? 'aulas concluídas' : 'lessons done'}</strong>
-              {nextItem && (
-                <button type="button" className="btn btn-link p-0 text-decoration-none" onClick={onContinue}>
-                  {pt ? 'Continuar' : 'Continue'} <i className="bi bi-arrow-right"></i>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="col-md-6 col-xl-3">
-          <div className={styles.microStat}>
-            <div className={styles.microStatIcon} style={{ background: 'linear-gradient(135deg,#ff9a3c,#ff5e3a)' }}>
-              <i className="bi bi-fire"></i>
-            </div>
-            <div>
-              <small>{pt ? 'Sequência de visitas' : 'Visit streak'}</small>
-              <strong>{state.streak || 1} {(state.streak || 1) === 1 ? (pt ? 'dia' : 'day') : (pt ? 'dias' : 'days')}</strong>
-              <small className="text-muted">{pt ? 'Recorde' : 'Best'}: {state.best || 1}</small>
-            </div>
-          </div>
-        </div>
-        <div className="col-md-6 col-xl-3">
-          <div className={styles.microStat}>
-            <div className={styles.microStatIcon} style={{ background: 'linear-gradient(135deg,#6f42c1,#0d6efd)' }}>
-              <i className="bi bi-calendar-event"></i>
-            </div>
-            <div>
-              <small>{pt ? 'Próxima avaliação' : 'Next assessment'}</small>
-              {nextEvent ? (
-                <>
-                  <strong>{nextEvent.title}</strong>
-                  <small className="text-muted">
-                    {daysUntil(nextEvent.date, today) === 0
-                      ? (pt ? 'Hoje!' : 'Today!')
-                      : `${pt ? 'Faltam' : 'In'} ${daysUntil(nextEvent.date, today)} ${pt ? 'dias' : 'days'}`} · {fmtDate(nextEvent.date, pt)}
-                  </small>
-                </>
-              ) : (
-                <strong>—</strong>
-              )}
-              <button type="button" className="btn btn-link p-0 text-decoration-none" onClick={() => setShowCal(!showCal)}>
-                {showCal ? (pt ? 'Fechar calendário' : 'Hide calendar') : (pt ? 'Ver calendário' : 'View calendar')}
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="col-md-6 col-xl-3">
-          <div className={styles.microStat}>
-            <div className={styles.microStatIcon} style={{ background: 'linear-gradient(135deg,#20c997,#198754)' }}>
-              <i className="bi bi-lightning-charge-fill"></i>
-            </div>
-            <div>
-              <small>{pt ? 'Testes rápidos' : 'Quick quizzes'}</small>
-              <strong>{quizDone}/{quizIds.length} {pt ? 'feitos' : 'done'}</strong>
-              <small className="text-muted">
-                {quizIds.map((q) => (state.quiz?.[q] !== undefined ? '★' : '☆')).join(' ')}
-              </small>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {showCal && (
-        <div className={`mt-3 ${styles.microCalendar}`}>
-          <div className="row g-4">
-            <div className="col-lg-7">
-              <h3 className="h6 fw-bold mb-3"><i className="bi bi-calendar3 me-2"></i>{pt ? 'Calendário das avaliações' : 'Assessment calendar'}</h3>
-              <ul className={styles.microTimeline}>
-                {calendar.map((c, k) => {
-                  const d = today ? daysUntil(c.date, today) : 1
-                  const st = d < 0 ? 'past' : c === nextEvent ? 'next' : 'future'
-                  return (
-                    <li key={k} className={styles[`microTl_${st}`]}>
-                      <span className={styles.microTlDate}>{fmtDate(c.date, pt)}</span>
-                      <span className={`badge ${c.kind === 'prova' ? 'bg-danger' : 'bg-primary'} me-2`}>{c.kind === 'prova' ? (pt ? 'Prova' : 'Exam') : (pt ? 'Projecto' : 'Project')}</span>
-                      {c.title}
-                      {c.weight && <small className="text-muted ms-2">({c.weight})</small>}
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-            <div className="col-lg-5">
-              <h3 className="h6 fw-bold mb-3"><i className="bi bi-pie-chart me-2"></i>{pt ? 'Como é avaliado' : 'How you are graded'}</h3>
-              <div className={styles.microGradeBar}>
-                {grading.map((g) => (
-                  <div key={g.label} style={{ width: `${g.value}%`, background: g.color }} title={`${g.label}: ${g.value}%`}></div>
-                ))}
-              </div>
-              <ul className="list-unstyled mt-3 mb-0">
-                {grading.map((g) => (
-                  <li key={g.label} className="d-flex align-items-center gap-2 mb-1">
-                    <span style={{ width: 12, height: 12, borderRadius: 3, background: g.color, display: 'inline-block' }}></span>
-                    <span className="flex-grow-1">{g.label}</span>
-                    <strong>{g.value}%</strong>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      )}
+      <button type="button" className="btn btn-sm text-muted" onClick={dismiss} aria-label={pt ? 'Dispensar' : 'Dismiss'}><i className="bi bi-x-lg"></i></button>
     </div>
   )
 }
 
 // ---------- page ----------
+const TABS = [
+  { id: 'inicio', icon: 'bi-house-door', iconOn: 'bi-house-door-fill', pt: 'Início', en: 'Home' },
+  { id: 'aulas', icon: 'bi-collection-play', iconOn: 'bi-collection-play-fill', pt: 'Aulas', en: 'Lessons' },
+  { id: 'testes', icon: 'bi-lightning-charge', iconOn: 'bi-lightning-charge-fill', pt: 'Testes', en: 'Quizzes' },
+  { id: 'agenda', icon: 'bi-calendar-event', iconOn: 'bi-calendar-event-fill', pt: 'Agenda', en: 'Calendar' },
+]
+
 export default function MicroEconomiaMaterials({ language }) {
   const pt = language === 'pt'
-  const [openTopics, setOpenTopics] = useState(null)
-  const [preview, setPreview] = useState(null)
-  const [quizOpen, setQuizOpen] = useState(null)
+  const [tab, setTab] = useState('inicio')
+  const [sheets, setSheets] = useState([]) // stack of open sheets: { kind: 'lesson' | 'quiz' | 'viewer', id }
   const [state, setState] = useState({})
   const [today, setToday] = useState(null)
-  const [flash, setFlash] = useState(null)
 
-  // Read saved progress after mount (localStorage is browser-only)
   useEffect(() => {
     const now = new Date()
     setToday(now)
     const s = updateStreak(load(), now)
     save(s)
     setState(s)
+    const t = sessionStorage.getItem('micro.tab')
+    if (t && TABS.some((x) => x.id === t)) setTab(t)
   }, [])
 
   const update = (fn) =>
@@ -477,183 +455,362 @@ export default function MicroEconomiaMaterials({ language }) {
       save(s)
       return s
     })
-  const toggleDone = (id) => update((s) => ({ ...s, done: { ...s.done, [id]: !s.done?.[id] } }))
+  const toggleDone = (id) => {
+    haptic(10)
+    update((s) => ({ ...s, done: { ...s.done, [id]: !s.done?.[id] } }))
+  }
   const finishQuiz = (id, score) =>
     update((s) => ({ ...s, quiz: { ...s.quiz, [id]: Math.max(score, s.quiz?.[id] ?? 0) }, done: { ...s.done, [id]: true } }))
 
-  const learnOrder = useMemo(() => materials.filter((m) => m.section === 'aula').sort((a, b) => a.order - b.order), [])
-  const nextItem = learnOrder.find((m) => !state.done?.[m.id])
-  const goNext = () => {
-    if (!nextItem) return
-    document.getElementById(`mat-${nextItem.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    setFlash(nextItem.id)
-    setTimeout(() => setFlash(null), 1800)
+  const open = (kind, id) => {
+    haptic()
+    setSheets((st) => [...st, { kind, id }])
+    pushBack(() => setSheets((st) => st.slice(0, -1)))
+  }
+  const switchTab = (id) => {
+    haptic()
+    setTab(id)
+    sessionStorage.setItem('micro.tab', id)
+    window.scrollTo(0, 0)
+  }
+
+  const learn = useMemo(() => materials.filter((m) => m.section === 'aula').sort((a, b) => a.order - b.order), [])
+  const nextItem = learn.find((m) => !state.done?.[m.id])
+  const doneCount = learn.filter((m) => state.done?.[m.id]).length
+  const pct = learn.length ? Math.round((doneCount / learn.length) * 100) : 0
+  const upcoming = today ? calendar.filter((c) => daysUntil(c.date, today) >= 0) : []
+  const nextEvent = upcoming[0]
+  const quizIds = Object.keys(quizzes)
+  const quizDone = quizIds.filter((q) => state.quiz?.[q] !== undefined).length
+  const newCount = materials.filter((m) => m.isNew && !state.done?.[m.id]).length
+  const hour = today ? today.getHours() : 12
+  const hello = pt ? (hour < 12 ? 'Bom dia' : hour < 19 ? 'Boa tarde' : 'Boa noite') : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+
+  const LessonCell = ({ m }) => {
+    const info = typeInfo[m.type]
+    const isDone = !!state.done?.[m.id]
+    const best = state.quiz?.[m.id]
+    return (
+      <button type="button" className={app.cell} onClick={() => open('lesson', m.id)}>
+        <span className={app.lessonIcon} style={{ background: info.tint, color: info.color }}>
+          <i className={`bi ${info.icon}`}></i>
+          {isDone && <span className={app.doneBadge}><i className="bi bi-check-lg"></i></span>}
+        </span>
+        <span className={app.cellBody}>
+          <span className={app.cellTitle}>
+            {m.isNew && !isDone && <span className={app.pill} style={{ background: '#dcfce7', color: '#15803d' }}>{pt ? 'NOVO' : 'NEW'}</span>}
+            {nextItem?.id === m.id && <span className={app.pill} style={{ background: '#fef3c7', color: '#a16207' }}>{pt ? 'A SEGUIR' : 'UP NEXT'}</span>}
+            {pt ? m.title_pt : m.title_en}
+          </span>
+          <span className={app.cellSub}>{metaLine(m, pt)}</span>
+        </span>
+        {best !== undefined && (
+          <span className="badge rounded-pill text-bg-light border"><i className="bi bi-trophy-fill text-warning me-1"></i>{best}/{quizzes[m.id].questions.length}</span>
+        )}
+        <i className={`bi bi-chevron-right ${app.chevron}`}></i>
+      </button>
+    )
+  }
+
+  // ---------- tabs ----------
+  const Home = (
+    <div className={app.tabPane}>
+      <div className={app.greeting}>
+        <h2>{hello} 👋</h2>
+        <p>{pt ? 'Pronto para continuar a aprender?' : 'Ready to keep learning?'}</p>
+      </div>
+      <div className={`${app.pad} mt-3`}>
+        {nextItem ? (
+          <button type="button" className={app.continueCard} onClick={() => open('lesson', nextItem.id)}>
+            <span className={app.playCircle}><i className="bi bi-play-fill"></i></span>
+            <span className="flex-grow-1">
+              <small>{doneCount === 0 ? (pt ? 'Comece por aqui' : 'Start here') : (pt ? 'Continuar' : 'Continue')}</small>
+              <strong>{pt ? nextItem.title_pt : nextItem.title_en}</strong>
+              <span style={{ opacity: 0.85, fontSize: '0.85rem' }}>{metaLine(nextItem, pt)}</span>
+            </span>
+            <i className="bi bi-chevron-right"></i>
+          </button>
+        ) : (
+          <button type="button" className={app.continueCard} onClick={() => switchTab('testes')} style={{ background: 'linear-gradient(135deg,#16a34a,#0891b2)' }}>
+            <span className={app.playCircle}><i className="bi bi-trophy-fill"></i></span>
+            <span className="flex-grow-1">
+              <small>{pt ? 'Parabéns' : 'Well done'}</small>
+              <strong>{pt ? 'Concluiu todas as aulas! Teste os seus conhecimentos.' : 'All lessons done! Test your knowledge.'}</strong>
+            </span>
+            <i className="bi bi-chevron-right"></i>
+          </button>
+        )}
+      </div>
+
+      <div className={app.sectionLabel}>{pt ? 'O seu resumo' : 'Your summary'}</div>
+      <div className={`${app.pad} ${app.statGrid}`}>
+        <button type="button" className={app.stat} onClick={() => switchTab('aulas')}>
+          <div className={styles.microRing} style={{ '--pct': pct, width: 44, height: 44 }}><span style={{ width: 34, height: 34, fontSize: '0.7rem' }}>{pct}%</span></div>
+          <span className={app.statValue}>{doneCount}/{learn.length}</span>
+          <span className={app.statLabel}>{pt ? 'aulas concluídas' : 'lessons done'}</span>
+        </button>
+        <div className={app.stat}>
+          <span className={app.statIcon} style={{ background: 'linear-gradient(135deg,#ff9a3c,#ff5e3a)' }}><i className="bi bi-fire"></i></span>
+          <span className={app.statValue}>{state.streak || 1} {(state.streak || 1) === 1 ? (pt ? 'dia' : 'day') : (pt ? 'dias' : 'days')}</span>
+          <span className={app.statLabel}>{pt ? 'seguidos · recorde' : 'in a row · best'} {state.best || 1}</span>
+        </div>
+        <button type="button" className={app.stat} onClick={() => switchTab('agenda')}>
+          <span className={app.statIcon} style={{ background: 'linear-gradient(135deg,#6a3df0,#2f6bff)' }}><i className="bi bi-calendar-event"></i></span>
+          <span className={app.statValue}>{nextEvent ? (daysUntil(nextEvent.date, today) === 0 ? (pt ? 'Hoje' : 'Today') : `${daysUntil(nextEvent.date, today)} ${pt ? 'dias' : 'days'}`) : '—'}</span>
+          <span className={app.statLabel}>{nextEvent ? nextEvent.title : (pt ? 'sem avaliações' : 'no assessments')}</span>
+        </button>
+        <button type="button" className={app.stat} onClick={() => switchTab('testes')}>
+          <span className={app.statIcon} style={{ background: 'linear-gradient(135deg,#20c997,#16a34a)' }}><i className="bi bi-lightning-charge-fill"></i></span>
+          <span className={app.statValue}>{quizDone}/{quizIds.length}</span>
+          <span className={app.statLabel}>{pt ? 'testes rápidos feitos' : 'quick quizzes done'}</span>
+        </button>
+      </div>
+
+      <div className={app.sectionLabel}>{pt ? 'Vídeo de apresentação' : 'Introduction video'}</div>
+      <div className={app.pad}><IntroVideo pt={pt} /></div>
+
+      {newCount > 0 && (
+        <>
+          <div className={app.sectionLabel}>{pt ? 'Novidades' : 'What’s new'}</div>
+          <div className={app.group}>
+            {materials.filter((m) => m.isNew && !state.done?.[m.id]).map((m) => <LessonCell key={m.id} m={m} />)}
+          </div>
+        </>
+      )}
+      <div className={app.pad}><InstallCard pt={pt} /></div>
+    </div>
+  )
+
+  const Lessons = (
+    <div className={app.tabPane}>
+      <div className={`${app.greeting} d-md-none`}>
+        <h2>{pt ? 'Aulas' : 'Lessons'}</h2>
+        <p>{pt ? 'Siga os materiais pela ordem indicada.' : 'Follow the materials in order.'}</p>
+      </div>
+      {sections.map((section) => {
+        const items = materials.filter((m) => m.section === section.id).sort((a, b) => a.order - b.order)
+        return (
+          <div key={section.id}>
+            <div className={app.sectionLabel}>{section.number} · {pt ? section.title_pt : section.title_en}</div>
+            <div className={app.group}>
+              {items.length === 0 ? (
+                <div className={app.emptyCell}><i className="bi bi-hourglass-split"></i>{pt ? 'Materiais disponíveis em breve.' : 'Materials coming soon.'}</div>
+              ) : (
+                items.map((m) => <LessonCell key={m.id} m={m} />)
+              )}
+            </div>
+          </div>
+        )
+      })}
+      <p className="text-muted small px-3 mt-3"><i className="bi bi-info-circle me-1"></i>{pt ? 'O seu progresso fica guardado neste dispositivo.' : 'Your progress is saved on this device.'}</p>
+    </div>
+  )
+
+  const Tests = (
+    <div className={app.tabPane}>
+      <div className={app.greeting}>
+        <h2>{pt ? 'Testes rápidos' : 'Quick quizzes'}</h2>
+        <p>{pt ? 'Verifique o que aprendeu em menos de 2 minutos.' : 'Check what you learned in under 2 minutes.'}</p>
+      </div>
+      <div className={`${app.group} mt-3`}>
+        {quizIds.map((qid) => {
+          const m = materials.find((x) => x.id === qid)
+          const total = quizzes[qid].questions.length
+          const best = state.quiz?.[qid]
+          return (
+            <button type="button" key={qid} className={app.cell} onClick={() => open('quiz', qid)}>
+              <span className={app.avatar} style={{ background: best === total ? 'linear-gradient(135deg,#f59e0b,#eab308)' : 'linear-gradient(135deg,#20c997,#16a34a)' }}>
+                <i className={`bi ${best === total ? 'bi-trophy-fill' : 'bi-lightning-charge-fill'}`}></i>
+              </span>
+              <span className={app.cellBody}>
+                <span className={app.cellTitle}>{quizzes[qid].title}</span>
+                <span className={app.cellSub}>
+                  {m?.chapter ? `${pt ? 'Capítulo' : 'Chapter'} ${m.chapter} · ` : ''}{total} {pt ? 'perguntas' : 'questions'}
+                  {best !== undefined ? ` · ${pt ? 'melhor' : 'best'} ${best}/${total}` : ''}
+                </span>
+                {best !== undefined && (
+                  <span className={app.quizProgress} style={{ display: 'block', marginTop: 6, marginBottom: 0, height: 4 }}><div style={{ width: `${(best / total) * 100}%` }}></div></span>
+                )}
+              </span>
+              <span className="badge rounded-pill text-bg-primary">{best === undefined ? (pt ? 'Começar' : 'Start') : (pt ? 'Repetir' : 'Retry')}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+
+  const Agenda = (
+    <div className={app.tabPane}>
+      <div className={app.greeting}>
+        <h2>{pt ? 'Agenda' : 'Calendar'}</h2>
+        <p>{pt ? 'Provas e entregas do projecto individual.' : 'Exams and individual project deadlines.'}</p>
+      </div>
+      {nextEvent && today && (
+        <div className={`${app.pad} mt-3`}>
+          <div className={app.countdown}>
+            <div className={app.countNum}>{daysUntil(nextEvent.date, today)}<small>{daysUntil(nextEvent.date, today) === 1 ? (pt ? 'dia' : 'day') : (pt ? 'dias' : 'days')}</small></div>
+            <div>
+              <small style={{ color: '#bed2ff', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.06em', fontSize: '0.72rem' }}>{pt ? 'Próxima avaliação' : 'Next assessment'}</small>
+              <strong className="d-block fs-5">{nextEvent.title}</strong>
+              <span style={{ color: '#bed2ff' }}>{fmtDay(nextEvent.date, pt).wd}, {fmtDay(nextEvent.date, pt).day} {fmtDay(nextEvent.date, pt).mon}{nextEvent.weight ? ` · ${nextEvent.weight}` : ''}</span>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className={app.sectionLabel}>{pt ? 'Calendário' : 'Calendar'}</div>
+      <div className={app.group}>
+        {calendar.map((c, k) => {
+          const d = today ? daysUntil(c.date, today) : 1
+          const f = fmtDay(c.date, pt)
+          return (
+            <div key={k} className={`${app.event} ${d < 0 ? app.eventPast : ''} ${c === nextEvent ? app.eventNext : ''}`}>
+              <div className={app.eventDate}><b>{f.day}</b><span>{f.mon}</span></div>
+              <div className="flex-grow-1">
+                <div className="fw-semibold">{c.title}</div>
+                <small className="text-muted">
+                  <span className={app.pill} style={c.kind === 'prova' ? { background: '#fee2e2', color: '#b91c1c' } : { background: '#dbeafe', color: '#1d4ed8' }}>
+                    {c.kind === 'prova' ? (pt ? 'PROVA' : 'EXAM') : (pt ? 'PROJECTO' : 'PROJECT')}
+                  </span>
+                  {c.weight}
+                </small>
+              </div>
+              {d >= 0 && d <= 7 && <span className="badge rounded-pill text-bg-warning">{d === 0 ? (pt ? 'hoje' : 'today') : `${d}d`}</span>}
+            </div>
+          )
+        })}
+      </div>
+      <div className={app.sectionLabel}>{pt ? 'Como é avaliado' : 'How you are graded'}</div>
+      <div className={app.pad}>
+        <div className={app.card}>
+          <div className={app.gradeBar}>
+            {grading.map((g) => <div key={g.label} style={{ width: `${g.value}%`, background: g.color }}></div>)}
+          </div>
+          {grading.map((g) => (
+            <div key={g.label} className="d-flex align-items-center gap-2 py-1">
+              <span style={{ width: 12, height: 12, borderRadius: 4, background: g.color, display: 'inline-block' }}></span>
+              <span className="flex-grow-1">{g.label}</span>
+              <strong>{g.value}%</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  // ---------- sheets ----------
+  const renderSheet = (sh, idx) => {
+    const m = materials.find((x) => x.id === sh.id)
+    if (sh.kind === 'quiz') {
+      return (
+        <Sheet key={idx} full title={`${pt ? 'Teste rápido' : 'Quick quiz'} · ${quizzes[sh.id].title}`}>
+          <Quiz id={sh.id} pt={pt} best={state.quiz?.[sh.id]} onFinish={(sc) => finishQuiz(sh.id, sc)} />
+        </Sheet>
+      )
+    }
+    if (sh.kind === 'viewer') {
+      return (
+        <Sheet
+          key={idx}
+          full
+          title={pt ? m.title_pt : m.title_en}
+          right={<a href={m.file} download={m.downloadName} className={app.iconBtn} aria-label={pt ? 'Baixar' : 'Download'}><i className="bi bi-download"></i></a>}
+        >
+          <iframe className={app.viewer} src={previewUrl(m)} title={pt ? m.title_pt : m.title_en} allowFullScreen></iframe>
+          <small className="text-muted d-block mt-2">{pt ? 'Se a pré-visualização não carregar, use o botão de download.' : 'If the preview does not load, use the download button.'}</small>
+        </Sheet>
+      )
+    }
+    const info = typeInfo[m.type]
+    const isDone = !!state.done?.[m.id]
+    const topics = pt ? m.topics_pt : m.topics_en
+    const hasQuiz = !!quizzes[m.id]
+    const best = state.quiz?.[m.id]
+    return (
+      <Sheet key={idx} title={pt ? m.title_pt : m.title_en}>
+        <div className="d-flex align-items-center gap-3 mb-3">
+          <span className={app.lessonIcon} style={{ background: info.tint, color: info.color, width: 60, height: 60, fontSize: '1.9rem', borderRadius: 18 }}>
+            <i className={`bi ${info.icon}`}></i>
+          </span>
+          <div className="min-w-0">
+            <div className="small text-muted">{metaLine(m, pt)} · {m.size}</div>
+            <div className="fw-bold fs-5 lh-sm">{pt ? m.title_pt : m.title_en}</div>
+            {m.subtitle_pt && <div className="text-muted small">{pt ? m.subtitle_pt : m.subtitle_en}</div>}
+          </div>
+        </div>
+        <div className={app.actionGrid}>
+          <button type="button" className={app.action} onClick={() => open('viewer', m.id)}>
+            <i className="bi bi-eye"></i>{pt ? 'Ver' : 'View'}
+          </button>
+          <a className={app.action} href={m.file} download={m.downloadName} onClick={() => haptic()}>
+            <i className="bi bi-download"></i>{pt ? 'Baixar' : 'Download'}
+          </a>
+          {hasQuiz ? (
+            <button type="button" className={app.action} onClick={() => open('quiz', m.id)}>
+              <i className="bi bi-lightning-charge-fill"></i>{best !== undefined ? `${best}/${quizzes[m.id].questions.length}` : (pt ? 'Teste' : 'Quiz')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={app.action}
+              onClick={() => {
+                const url = `${window.location.origin}${encodeURI(m.file)}`
+                if (navigator.share) navigator.share({ title: pt ? m.title_pt : m.title_en, url }).catch(() => {})
+                else navigator.clipboard?.writeText(url)
+              }}
+            >
+              <i className="bi bi-share"></i>{pt ? 'Partilhar' : 'Share'}
+            </button>
+          )}
+        </div>
+        {topics.length > 0 && (
+          <>
+            <div className={app.sectionLabel} style={{ margin: '0.5rem 0.25rem 0.5rem' }}>{pt ? 'Conteúdo' : 'Contents'}</div>
+            <div className={`${app.card} mb-3`}>
+              <ol className={app.topicList}>{topics.map((t) => <li key={t}>{t}</li>)}</ol>
+            </div>
+          </>
+        )}
+        {m.section === 'aula' && (
+          <button type="button" className={`${app.doneBtn} ${isDone ? app.doneBtnOn : ''}`} onClick={() => toggleDone(m.id)} aria-pressed={isDone}>
+            <i className={`bi ${isDone ? 'bi-check-circle-fill' : 'bi-circle'} me-2`}></i>
+            {isDone ? (pt ? 'Aula concluída' : 'Lesson done') : (pt ? 'Marcar como concluída' : 'Mark as done')}
+          </button>
+        )}
+      </Sheet>
+    )
   }
 
   return (
     <div>
-      <IntroVideo pt={pt} />
-      <Dashboard pt={pt} state={state} today={today} onContinue={goNext} nextItem={nextItem} />
+      <div className="d-none d-md-flex justify-content-center">
+        <div className={app.segmented} role="tablist">
+          {TABS.map((t) => (
+            <button type="button" key={t.id} role="tab" aria-selected={tab === t.id} className={`${app.segment} ${tab === t.id ? app.segmentOn : ''}`} onClick={() => switchTab(t.id)}>
+              <i className={`bi ${tab === t.id ? t.iconOn : t.icon} me-2`}></i>{pt ? t.pt : t.en}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      <p className="text-muted mb-4">
-        {pt
-          ? 'Siga os materiais pela ordem indicada. Marque cada aula como concluída e faça o teste rápido para verificar o que aprendeu.'
-          : 'Follow the materials in order. Mark each lesson as done and take the quick quiz to check what you learned.'}
-      </p>
+      <div key={tab}>
+        {tab === 'inicio' && Home}
+        {tab === 'aulas' && Lessons}
+        {tab === 'testes' && Tests}
+        {tab === 'agenda' && Agenda}
+      </div>
 
-      {sections.map((section) => {
-        const items = materials
-          .filter((m) => m.section === section.id)
-          .sort((a, b) => a.order - b.order)
+      <nav className={`${app.tabbar} d-md-none`} role="tablist">
+        {TABS.map((t) => (
+          <button type="button" key={t.id} role="tab" aria-selected={tab === t.id} className={`${app.tabItem} ${tab === t.id ? app.tabOn : ''}`} onClick={() => switchTab(t.id)}>
+            <i className={`bi ${tab === t.id ? t.iconOn : t.icon}`}></i>
+            {pt ? t.pt : t.en}
+            {t.id === 'aulas' && newCount > 0 && <span className={app.tabDot}>{newCount}</span>}
+          </button>
+        ))}
+      </nav>
 
-        return (
-          <section key={section.id} className="mb-5">
-            <h2 className="h5 fw-bold mb-3 d-flex align-items-center gap-2">
-              <span className={styles.microSectionNumber}>{section.number}</span>
-              <i className={`bi ${section.icon} text-primary`}></i>
-              {pt ? section.title_pt : section.title_en}
-            </h2>
-
-            {items.length === 0 ? (
-              <div className={`text-muted ${styles.microEmpty}`}>
-                <i className="bi bi-hourglass-split me-2"></i>
-                {pt ? 'Materiais disponíveis em breve.' : 'Materials coming soon.'}
-              </div>
-            ) : (
-              <div className="d-flex flex-column gap-3">
-                {items.map((m, index) => {
-                  const info = typeInfo[m.type]
-                  const topics = pt ? m.topics_pt : m.topics_en
-                  const topicsOpen = openTopics === m.id
-                  const previewOpen = preview === m.id
-                  const isDone = !!state.done?.[m.id]
-                  const hasQuiz = !!quizzes[m.id]
-                  const qOpen = quizOpen === m.id
-                  const best = state.quiz?.[m.id]
-                  const isNext = section.id === 'aula' && nextItem?.id === m.id
-
-                  return (
-                    <div
-                      key={m.id}
-                      id={`mat-${m.id}`}
-                      className={`card border-0 shadow-sm ${styles.microCard} ${isDone ? styles.microCardDone : ''} ${flash === m.id ? styles.microCardFlash : ''}`}
-                    >
-                      <div className="card-body p-4">
-                        <div className="d-flex align-items-start gap-3 flex-wrap flex-md-nowrap">
-                          <div className={styles.microIcon} style={{ color: info.color }}>
-                            <i className={`bi ${info.icon}`}></i>
-                          </div>
-
-                          <div className="flex-grow-1">
-                            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                              <span className="badge bg-dark">{index + 1}</span>
-                              {m.chapter && (
-                                <span className="badge bg-primary">{pt ? `Capítulo ${m.chapter}` : `Chapter ${m.chapter}`}</span>
-                              )}
-                              {m.isNew && <span className="badge bg-success">{pt ? 'Novo' : 'New'}</span>}
-                              {isNext && <span className="badge bg-warning text-dark">{pt ? 'Próximo passo' : 'Up next'}</span>}
-                              <span className="badge bg-light text-dark border">{info.label}</span>
-                              {best !== undefined && (
-                                <span className="badge bg-info text-dark">
-                                  <i className="bi bi-trophy-fill me-1"></i>{best}/{quizzes[m.id].questions.length}
-                                </span>
-                              )}
-                            </div>
-                            <h3 className="h5 fw-bold mb-1">{pt ? m.title_pt : m.title_en}</h3>
-                            {m.subtitle_pt && <p className="text-muted mb-1">{pt ? m.subtitle_pt : m.subtitle_en}</p>}
-                            <small className="text-muted">
-                              {m.slides ? `${m.slides} ${pt ? 'diapositivos' : 'slides'} · ` : ''}
-                              {m.pages ? `${m.pages} ${pt ? 'páginas' : 'pages'} · ` : ''}
-                              {m.size}
-                            </small>
-                          </div>
-
-                          <div className="d-flex gap-2 flex-wrap">
-                            <button
-                              type="button"
-                              className={`btn ${previewOpen ? 'btn-secondary' : 'btn-outline-primary'}`}
-                              onClick={() => setPreview(previewOpen ? null : m.id)}
-                              aria-expanded={previewOpen}
-                            >
-                              <i className={`bi ${previewOpen ? 'bi-x-lg' : 'bi-eye'} me-1`}></i>
-                              {previewOpen ? (pt ? 'Fechar' : 'Close') : pt ? 'Ver online' : 'View online'}
-                            </button>
-                            <a href={m.file} download={m.downloadName} className="btn btn-primary">
-                              <i className="bi bi-download me-1"></i>
-                              {pt ? 'Baixar' : 'Download'}
-                            </a>
-                          </div>
-                        </div>
-
-                        <div className="mt-3 d-flex align-items-center gap-3 flex-wrap">
-                          {topics.length > 0 && (
-                            <button
-                              type="button"
-                              className="btn btn-link p-0 text-decoration-none"
-                              onClick={() => setOpenTopics(topicsOpen ? null : m.id)}
-                              aria-expanded={topicsOpen}
-                            >
-                              <i className={`bi ${topicsOpen ? 'bi-chevron-up' : 'bi-chevron-down'} me-1`}></i>
-                              {pt ? 'Conteúdo' : 'Contents'} ({topics.length})
-                            </button>
-                          )}
-                          {hasQuiz && (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${qOpen ? 'btn-secondary' : 'btn-outline-success'}`}
-                              onClick={() => setQuizOpen(qOpen ? null : m.id)}
-                            >
-                              <i className={`bi ${qOpen ? 'bi-x-lg' : 'bi-lightning-charge-fill'} me-1`}></i>
-                              {qOpen ? (pt ? 'Fechar teste' : 'Close quiz') : (pt ? 'Teste rápido' : 'Quick quiz')}
-                            </button>
-                          )}
-                          {section.id === 'aula' && (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ms-md-auto ${isDone ? 'btn-success' : 'btn-outline-secondary'}`}
-                              onClick={() => toggleDone(m.id)}
-                              aria-pressed={isDone}
-                            >
-                              <i className={`bi ${isDone ? 'bi-check-circle-fill' : 'bi-circle'} me-1`}></i>
-                              {isDone ? (pt ? 'Concluído' : 'Done') : (pt ? 'Marcar como concluído' : 'Mark as done')}
-                            </button>
-                          )}
-                        </div>
-
-                        {topicsOpen && (
-                          <ol className={`mt-2 mb-0 ${styles.microTopics}`}>
-                            {topics.map((t) => <li key={t}>{t}</li>)}
-                          </ol>
-                        )}
-
-                        {qOpen && <Quiz id={m.id} pt={pt} best={best} onFinish={(sc) => finishQuiz(m.id, sc)} />}
-
-                        {previewOpen && (
-                          <div className="mt-3">
-                            <div className={styles.microPreview}>
-                              <iframe src={previewUrl(m)} title={pt ? m.title_pt : m.title_en} allowFullScreen></iframe>
-                            </div>
-                            <small className="text-muted d-block mt-2">
-                              {pt ? 'Se a pré-visualização não carregar, use o botão "Baixar".' : 'If the preview does not load, use the "Download" button.'}
-                            </small>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        )
-      })}
-
-      <p className="text-muted small">
-        <i className="bi bi-info-circle me-1"></i>
-        {pt
-          ? 'O seu progresso e resultados ficam guardados apenas neste navegador.'
-          : 'Your progress and scores are saved only in this browser.'}
-      </p>
+      {sheets.map(renderSheet)}
     </div>
   )
 }

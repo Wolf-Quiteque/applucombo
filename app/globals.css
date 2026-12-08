@@ -59,3 +59,10 @@
   display: inline-block;
   vertical-align: bottom;
 }
+/* Teaching area: full-screen, app-like on phones (it has its own header) */
+@media (max-width: 767.98px) {
+  body.teaching-app > nav.navbar,
+  body.teaching-app > footer {
+    display: none !important;
+  }
+}

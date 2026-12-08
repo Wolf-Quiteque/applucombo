@@ -8,8 +8,22 @@ import { Inter } from 'next/font/google'
 import { Analytics } from "@vercel/analytics/next"
 const inter = Inter({ subsets: ['latin'] })
 
+export const viewport = {
+  themeColor: '#0d1a4a',
+  viewportFit: 'cover',
+}
+
 export const metadata = {
   title: 'Lucombo Joaquim Luveia, PhD',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'Ensino LL',
+    statusBarStyle: 'default',
+  },
+  icons: {
+    apple: '/icons/apple-touch-icon.png',
+  },
   description: 'Macroeconomist specializing in labor, international growth & development, and urban economics. Research focuses on energy-producing countries, Africa, US, China, and Lusophone economies.',
   keywords: 'Lucombo Luveia, economist, macroeconomics, PhD Economics, labor economics, international development, urban economics, research, Angola, Africa, US, China, Lusophone economy, economic research, development economics',
   author: 'Lucombo Joaquim Luveia',
