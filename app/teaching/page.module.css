@@ -709,3 +709,295 @@
   padding: 1rem 1.25rem;
   background: #f8f9fa;
 }
+
+/* ---------- Fundamentos de Microeconomia: interactive course page ---------- */
+.microHero {
+  background: radial-gradient(ellipse 80% 90% at 30% 20%, #2c4fa8 0%, #0d1a4a 55%, #050818 100%);
+  border-radius: 22px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 18px 50px rgba(5, 8, 24, 0.35);
+}
+
+.microVideoWide video,
+.microVideoTall video {
+  width: 100%;
+  display: block;
+  border-radius: 14px;
+  background: #050818;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.microVideoWide video {
+  aspect-ratio: 16 / 9;
+}
+
+.microVideoTall {
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.microVideoTall video {
+  aspect-ratio: 9 / 16;
+}
+
+.microHeroKicker {
+  display: inline-block;
+  background: #ffca3a;
+  color: #1a1a1a;
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+}
+
+.microHeroText {
+  color: #bed2ff;
+}
+
+.microHeroTeacher {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  padding: 0.75rem 1rem;
+}
+
+.microHeroTeacher i {
+  font-size: 1.8rem;
+  color: #ffca3a;
+}
+
+.microHeroTeacher small {
+  display: block;
+  color: #bed2ff;
+}
+
+.microStat {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: #fff;
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  box-shadow: 0 4px 18px rgba(13, 26, 74, 0.08);
+}
+
+.microStat > div:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.microStat small {
+  color: #6c757d;
+}
+
+.microStat strong {
+  font-size: 1.02rem;
+  line-height: 1.25;
+}
+
+.microStatIcon {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1.6rem;
+}
+
+.microRing {
+  --pct: 0;
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: conic-gradient(#0d6efd calc(var(--pct) * 1%), #e9ecef 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.4s ease;
+}
+
+.microRing span {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.microCalendar {
+  background: #fff;
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 4px 18px rgba(13, 26, 74, 0.08);
+}
+
+.microTimeline {
+  list-style: none;
+  padding: 0 0 0 1.1rem;
+  margin: 0;
+  border-left: 3px solid #dee2e6;
+}
+
+.microTimeline li {
+  position: relative;
+  padding: 0.35rem 0 0.35rem 0.5rem;
+}
+
+.microTimeline li::before {
+  content: '';
+  position: absolute;
+  left: -1.6rem;
+  top: 0.75rem;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #adb5bd;
+  border: 2px solid #fff;
+}
+
+.microTlDate {
+  display: inline-block;
+  min-width: 7.5rem;
+  font-weight: 600;
+  color: #495057;
+}
+
+.microTl_past {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.microTl_next {
+  background: #fff8e1;
+  border-radius: 8px;
+}
+
+.microTl_next::before {
+  background: #ffca3a !important;
+  box-shadow: 0 0 0 4px rgba(255, 202, 58, 0.35);
+}
+
+.microTl_future::before {
+  background: #0d6efd !important;
+}
+
+.microGradeBar {
+  display: flex;
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.microCardDone {
+  border-left: 5px solid #198754 !important;
+}
+
+.microCardFlash {
+  animation: microFlash 1.8s ease;
+}
+
+@keyframes microFlash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 202, 58, 0); }
+  30% { box-shadow: 0 0 0 6px rgba(255, 202, 58, 0.8); }
+}
+
+.microQuiz {
+  margin-top: 1rem;
+  background: #f8f9ff;
+  border: 1px solid #dfe5ff;
+  border-radius: 16px;
+  padding: 1.25rem;
+}
+
+.microOption {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  width: 100%;
+  background: #fff;
+  border: 2px solid #dee2e6;
+  border-radius: 12px;
+  padding: 0.7rem 0.9rem;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.microOption:not(:disabled):hover {
+  border-color: #0d6efd;
+  transform: translateX(3px);
+}
+
+.microOption:disabled {
+  opacity: 0.85;
+}
+
+.microOptionLetter {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #e9ecef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.microOptionRight {
+  border-color: #198754;
+  background: #e8f5ee;
+  opacity: 1 !important;
+}
+
+.microOptionRight .microOptionLetter {
+  background: #198754;
+  color: #fff;
+}
+
+.microOptionWrong {
+  border-color: #dc3545;
+  background: #fdecee;
+  opacity: 1 !important;
+}
+
+.microOptionWrong .microOptionLetter {
+  background: #dc3545;
+  color: #fff;
+}
+
+.microExplain {
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+}
+
+.microExplainRight {
+  background: #e8f5ee;
+}
+
+.microExplainWrong {
+  background: #fff4e5;
+}
+
+.microQuizScore {
+  font-size: 3rem;
+  font-weight: 800;
+  color: #0d6efd;
+  line-height: 1;
+}
