@@ -148,6 +148,62 @@ export const quizzes = {
       },
     ],
   },
+  cap5b: {
+    title: 'Utilidade indirecta e minimização da despesa',
+    questions: [
+      {
+        q: 'A função de utilidade indirecta V(Px, Py, I) mostra…',
+        options: [
+          'A utilidade de cada unidade consumida',
+          'A utilidade máxima que o consumidor consegue atingir, dados os preços e o rendimento',
+          'A despesa mínima para atingir uma utilidade',
+          'A taxa marginal de substituição',
+        ],
+        answer: 1,
+        why: 'Substituindo as procuras óptimas x* e y* na função de utilidade obtém-se V, que depende só dos preços e do rendimento.',
+      },
+      {
+        q: 'Com U = x^0,5·y^0,5 temos V = I / (2·Px^0,5·Py^0,5). Se Px = 1, Py = 4 e I = 8, quanto vale V?',
+        options: ['1', '1,5', '2', '4'],
+        answer: 2,
+        why: 'V = 8 / (2 · 1 · 2) = 2.',
+      },
+      {
+        q: 'No mesmo exemplo, um imposto de 1 sobre X (Px passa a 2) reduz V para cerca de 1,41. Se o mesmo valor fosse cobrado como imposto sobre o rendimento (I = 6), V seria…',
+        options: ['1,0', '1,41', '1,5', '2,0'],
+        answer: 2,
+        why: 'V = 6 / (2 · 1 · 2) = 1,5 > 1,41: com o imposto sobre o rendimento o consumidor fica melhor.',
+      },
+      {
+        q: 'O que diz o princípio do pagamento único (lump sum)?',
+        options: [
+          'Impostos sobre bens específicos são sempre preferíveis',
+          'Um imposto ou subsídio sobre o rendimento afecta menos a utilidade do que um sobre um bem específico',
+          'O consumidor deve pagar todos os impostos de uma só vez',
+          'Os subsídios em bens aumentam mais a utilidade',
+        ],
+        answer: 1,
+        why: 'Um imposto sobre o rendimento deixa o consumidor livre de escolher como gastar; um imposto sobre um bem distorce as escolhas.',
+      },
+      {
+        q: 'No problema dual de minimização da despesa, o consumidor…',
+        options: [
+          'Maximiza a utilidade sujeito ao rendimento',
+          'Minimiza a despesa Px·X + Py·Y sujeito a atingir um nível de utilidade',
+          'Minimiza a utilidade sujeito à despesa',
+          'Maximiza a despesa sujeito aos preços',
+        ],
+        answer: 1,
+        why: 'Inverte-se o problema: a utilidade passa a ser a restrição e a despesa o objectivo. As quantidades óptimas de X e Y são as mesmas.',
+      },
+      {
+        q: 'Qual a relação entre a função de despesa E(Px, Py, U) e a utilidade indirecta V(Px, Py, I)?',
+        options: ['São iguais', 'São funções inversas', 'Não têm relação', 'E é a derivada de V'],
+        answer: 1,
+        why: 'Fazendo I = E e V = U, obtém-se a função de despesa a partir da utilidade indirecta (e vice-versa).',
+      },
+    ],
+  },
 }
 
 // Calendar from the Programa Geral (4/12/2026)
