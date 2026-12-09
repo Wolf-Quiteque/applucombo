@@ -1079,3 +1079,35 @@
     padding: 1.5rem;
   }
 }
+
+/* lesson row: main tap area + direct download button */
+.cellMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 0 0.85rem 1rem;
+  background: none;
+  border: none;
+  text-align: left;
+  color: inherit;
+}
+
+.stepBadge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #0d1a4a;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--card);
+}
