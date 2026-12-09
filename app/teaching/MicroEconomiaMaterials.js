@@ -104,7 +104,6 @@ const materials = [
     subtitle_en: 'Budget constraint and the consumer’s optimal choice',
     type: 'pptx',
     file: `${BASE}/CAP5_MAXIMIZACAO_DAS_UTILIDADES_E_ESCOLHAS.pptx`,
-    video: 'cap5',
     downloadName: 'Capitulo 5 - Maximizacao das Utilidades e Escolhas.pptx',
     size: '315 KB',
     slides: 5,
@@ -375,28 +374,6 @@ function Quiz({ id, pt, best, onFinish }) {
   )
 }
 
-// ---------- lesson video (landscape on desktop, portrait on phones) ----------
-function LessonVideo({ name, pt }) {
-  return (
-    <div className="mb-3">
-      <div className="d-flex align-items-center gap-2 mb-2 small fw-semibold text-muted">
-        <i className="bi bi-play-circle-fill" style={{ color: '#2563eb' }}></i>
-        {pt ? 'Vídeo-aula · 3 min' : 'Video lesson · 3 min (Portuguese)'}
-      </div>
-      <div className={`d-none d-md-block ${styles.microVideoWide}`}>
-        <video controls preload="metadata" poster={`${VIDEO}/${name}-landscape.jpg`} playsInline>
-          <source src={`${VIDEO}/${name}-landscape.mp4`} type="video/mp4" />
-        </video>
-      </div>
-      <div className={`d-md-none ${styles.microVideoTall}`} style={{ maxWidth: 'min(360px, 34vh)' }}>
-        <video controls preload="metadata" poster={`${VIDEO}/${name}-portrait.jpg`} playsInline>
-          <source src={`${VIDEO}/${name}-portrait.mp4`} type="video/mp4" />
-        </video>
-      </div>
-    </div>
-  )
-}
-
 // ---------- intro video ----------
 function IntroVideo({ pt }) {
   return (
@@ -555,7 +532,6 @@ export default function MicroEconomiaMaterials({ language }) {
         <span className={app.cellBody}>
           <span className={app.cellTitle}>
             {m.isNew && !isDone && <span className={app.pill} style={{ background: '#dcfce7', color: '#15803d' }}>{pt ? 'NOVO' : 'NEW'}</span>}
-            {m.video && <span className={app.pill} style={{ background: '#dbeafe', color: '#1d4ed8' }}><i className="bi bi-play-fill"></i> {pt ? 'VÍDEO' : 'VIDEO'}</span>}
             {nextItem?.id === m.id && <span className={app.pill} style={{ background: '#fef3c7', color: '#a16207' }}>{pt ? 'A SEGUIR' : 'UP NEXT'}</span>}
             {pt ? m.title_pt : m.title_en}
           </span>
@@ -795,7 +771,6 @@ export default function MicroEconomiaMaterials({ language }) {
             {m.subtitle_pt && <div className="text-muted small">{pt ? m.subtitle_pt : m.subtitle_en}</div>}
           </div>
         </div>
-        {m.video && <LessonVideo name={m.video} pt={pt} />}
         <div className={app.actionGrid}>
           <button type="button" className={app.action} onClick={() => open('viewer', m.id)}>
             <i className="bi bi-eye"></i>{pt ? 'Ver' : 'View'}
