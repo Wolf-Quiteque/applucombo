@@ -204,6 +204,72 @@ export const quizzes = {
       },
     ],
   },
+  cap6: {
+    title: 'Efeitos de substituição e de rendimento',
+    questions: [
+      {
+        q: 'Quando o rendimento do consumidor aumenta e a procura por um bem diminui, esse bem é…',
+        options: ['Normal', 'Inferior', 'De Giffen', 'De luxo'],
+        answer: 1,
+        why: 'Bens inferiores são aqueles cuja procura diminui quando o rendimento aumenta: são inferiores em relação aos outros bens, não por terem características próprias.',
+      },
+      {
+        q: 'O efeito de substituição de uma queda no preço de um bem leva sempre o consumidor a…',
+        options: [
+          'Consumir menos desse bem',
+          'Consumir mais desse bem',
+          'Manter o consumo constante',
+          'Abandonar o bem completamente',
+        ],
+        answer: 1,
+        why: 'O bem ficou relativamente mais barato: mantendo o poder de compra, o consumidor substitui o outro bem pelo que barateou e consome mais dele.',
+      },
+      {
+        q: 'Para bens normais, os efeitos de substituição e de rendimento de uma queda de preço actuam…',
+        options: [
+          'Em direcções opostas',
+          'Na mesma direcção',
+          'Um anula exactamente o outro',
+          'De forma aleatória',
+        ],
+        answer: 1,
+        why: 'Ambos aumentam a quantidade procurada: o bem ficou relativamente mais barato (substituição) e o poder de compra aumentou (rendimento).',
+      },
+      {
+        q: 'No paradoxo de Giffen (batatas na Irlanda do século XIX), quando o preço da batata subiu, a quantidade consumida…',
+        options: [
+          'Diminuiu, como a lei da procura prevê',
+          'Permaneceu constante',
+          'Aumentou',
+          'Ficou igual a zero',
+        ],
+        answer: 2,
+        why: 'O efeito de rendimento foi mais forte do que o efeito de substituição: preço e quantidade moveram-se na mesma direcção porque as batatas consumiam grande parte do rendimento da população.',
+      },
+      {
+        q: 'Na procura compensada (Hicksiana), o que se mantém constante?',
+        options: [
+          'O rendimento nominal',
+          'O nível de utilidade',
+          'A quantidade do bem X',
+          'A taxa marginal de substituição',
+        ],
+        answer: 1,
+        why: 'A procura Hicksiana mantém fixa a utilidade (e os preços); a Marshalliana (não compensada) mantém fixo o rendimento e os preços do mercado.',
+      },
+      {
+        q: 'O efeito total de uma mudança do preço sobre a procura decompõe-se em…',
+        options: [
+          'Efeito de substituição + efeito de rendimento',
+          'Efeito de escala + efeito de preço',
+          'Efeito de riqueza + efeito de juro',
+          'Nenhuma das anteriores',
+        ],
+        answer: 0,
+        why: 'A mudança do preço afecta a procura através do efeito de substituição (tangência sobre a utilidade original) e do efeito de rendimento (mudança do poder de compra).',
+      },
+    ],
+  },
 }
 
 // Calendar from the Programa Geral (4/12/2026)
