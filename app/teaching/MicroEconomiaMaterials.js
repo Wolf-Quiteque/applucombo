@@ -423,16 +423,39 @@ const TABS = [
   { id: 'testes', icon: 'bi-lightning-charge', iconOn: 'bi-lightning-charge-fill', pt: 'Testes', en: 'Quizzes' },
 ]
 
+// Professor announcement shown once when the student enters the course.
+// Change the text and bump `id` to show the note again to everyone.
+const NOTICE = {
+  id: 'prova-domingo',
+  icon: 'bi-megaphone-fill',
+  title_pt: 'Aviso: Prova',
+  title_en: 'Notice: Exam',
+  text_pt: 'A prova estará disponível no próximo Domingo e terão, ainda assim, uma semana para a completar.',
+  text_en: 'The exam will be available next Sunday, and you will still have one week to complete it.',
+  button_pt: 'Eu entendo',
+  button_en: 'I understand',
+}
+const NOTICE_KEY = `micro.notice.${NOTICE.id}`
+
 export default function MicroEconomiaMaterials({ language }) {
   const pt = language === 'pt'
   const [tab, setTab] = useState('aulas')
   const [sheets, setSheets] = useState([]) // stack of open sheets: { kind: 'lesson' | 'quiz' | 'viewer' | 'video', id }
   const [state, setState] = useState({})
+  const [noticeOpen, setNoticeOpen] = useState(false)
+  const noticePushed = useRef(false)
 
   useEffect(() => {
     setState(load())
     const t = sessionStorage.getItem('micro.tab')
     if (t && TABS.some((x) => x.id === t)) setTab(t)
+    try {
+      if (!noticePushed.current && !localStorage.getItem(NOTICE_KEY)) {
+        noticePushed.current = true
+        pushBack(() => setNoticeOpen(false)) // the Back button closes it without acknowledging
+        setNoticeOpen(true)
+      }
+    } catch {}
   }, [])
 
   const finishQuiz = (id, score) =>
@@ -452,6 +475,14 @@ export default function MicroEconomiaMaterials({ language }) {
     setTab(id)
     sessionStorage.setItem('micro.tab', id)
     window.scrollTo(0, 0)
+  }
+
+  const dismissNotice = () => {
+    haptic()
+    try {
+      localStorage.setItem(NOTICE_KEY, '1')
+    } catch {}
+    goBack() // pops the pushed history entry -> closes the notice via the registered callback
   }
 
   const byOrder = (sec) => materials.filter((m) => m.section === sec).sort((a, b) => a.order - b.order)
@@ -649,6 +680,19 @@ export default function MicroEconomiaMaterials({ language }) {
           </button>
         ))}
       </nav>
+
+      {noticeOpen && (
+        <div className={app.noticeWrap} role="dialog" aria-modal="true" aria-label={pt ? NOTICE.title_pt : NOTICE.title_en}>
+          <div className={app.noticeCard}>
+            <div className={app.noticeIcon}><i className={`bi ${NOTICE.icon}`}></i></div>
+            <h3 className={app.noticeTitle}>{pt ? NOTICE.title_pt : NOTICE.title_en}</h3>
+            <p className={app.noticeText}>{pt ? NOTICE.text_pt : NOTICE.text_en}</p>
+            <button type="button" className={app.primaryBtn} onClick={dismissNotice}>
+              {pt ? NOTICE.button_pt : NOTICE.button_en}
+            </button>
+          </div>
+        </div>
+      )}
 
       {sheets.map(renderSheet)}
     </div>

@@ -1111,3 +1111,58 @@
   justify-content: center;
   border: 2px solid var(--card);
 }
+
+/* ---------- notice modal (professor announcement) ---------- */
+.noticeWrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1070;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(5, 8, 24, 0.5);
+  animation: fadeIn 0.2s ease;
+}
+
+.noticeCard {
+  width: 100%;
+  max-width: 26rem;
+  background: var(--card);
+  border-radius: 22px;
+  padding: 1.75rem 1.5rem 1.5rem;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(13, 26, 74, 0.35);
+  animation: noticePop 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+@keyframes noticePop {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.noticeIcon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  margin: 0 auto 1rem;
+  background: radial-gradient(ellipse at 20% 0%, #2c4fa8, var(--navy) 70%);
+  color: var(--gold);
+  font-size: 1.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 30px rgba(13, 26, 74, 0.3);
+}
+
+.noticeTitle {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0 0 0.5rem;
+}
+
+.noticeText {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 1.25rem;
+}
